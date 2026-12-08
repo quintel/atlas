@@ -11,7 +11,7 @@ namespace :debug do
 
   task debug: :environment do
     env     = Hash[ENV.map { |key, val| [key.upcase, val] }]
-    dataset = Atlas::Dataset.find(env['DATASET'] || :nl)
+    dataset = Atlas::Dataset.find(env['DATASET'] || :nl2023)
 
     if env['FAST']
       filters = []

@@ -166,7 +166,7 @@ arguments):
 
 | Variable  | Default | Behaviour                                                                                                    |
 |-----------|---------|--------------------------------------------------------------------------------------------------------------|
-| `DATASET` | `nl`    | The dataset (region) code to calculate, e.g. `nl2019`, `nl2023`, `de`.                                               |
+| `DATASET` | `nl2023`    | The dataset (region) code to calculate, e.g. `nl2019`, `nl2023`, `de`.                                               |
 | `FAST`    | unset   | When set, no diagrams are drawn – Atlas only runs the calculation and writes `_trace.txt`. The quickest way to check that the graph calculates. |
 | `FILTER`  | unset   | Chooses which subgraphs to draw (see below). When neither `FAST` nor `FILTER` is set, all nine sectors are drawn. |
 | `CONSOLE` | unset   | When set, drops you into a [Pry][pry] session after the run so you can inspect the calculated graph.          |
