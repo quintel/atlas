@@ -16,7 +16,7 @@ namespace :console do
   desc 'Opens a console with a graph ready for calculation by Refinery'
   task :refinery, [:dir] do |_, args|
     start_console(args.dir, <<-RUBY)
-      runner  = Atlas::Runner.new(Atlas::Dataset.find(:nl))
+      runner  = Atlas::Runner.new(Atlas::Dataset.find(:nl2023))
       graph   = runner.refinery_graph
     RUBY
   end
