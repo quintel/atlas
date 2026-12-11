@@ -12,7 +12,7 @@ gem 'rubel',    ref: '9fe7010', github: 'quintel/rubel'
 
 gem "logger", "~> 1.7"
 gem "mutex_m", "~> 0.3.0"
-gem "bigdecimal", "~> 3.2"
+gem "bigdecimal", "~> 4.1"
 gem "ostruct", "~> 0.6.3"
 
 group :development do
