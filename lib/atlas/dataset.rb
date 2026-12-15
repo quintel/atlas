@@ -222,26 +222,7 @@ module Atlas
       :number_of_inhabitants,
       :offshore_suitable_for_wind,
       :residences_roof_surface_available_for_pv,
-      :buildings_roof_surface_available_for_pv,
-      :energetic_emissions_other_ghg_industry,
-      :energetic_emissions_other_ghg_energy,
-      :energetic_emissions_other_ghg_transport,
-      :energetic_emissions_other_ghg_buildings,
-      :energetic_emissions_other_ghg_households,
-      :energetic_emissions_other_ghg_agriculture,
-      :non_energetic_emissions_co2_chemical_industry,
-      :non_energetic_emissions_co2_other_industry,
-      :non_energetic_emissions_co2_agriculture_manure,
-      :non_energetic_emissions_co2_agriculture_soil_cultivation,
-      :non_energetic_emissions_co2_waste_management,
-      :non_energetic_emissions_other_ghg_chemical_industry,
-      :non_energetic_emissions_other_ghg_other_industry,
-      :non_energetic_emissions_other_ghg_agriculture_fermentation,
-      :non_energetic_emissions_other_ghg_agriculture_manure,
-      :non_energetic_emissions_other_ghg_agriculture_soil_cultivation,
-      :non_energetic_emissions_other_ghg_agriculture_other,
-      :non_energetic_emissions_other_ghg_waste_management,
-      :indirect_emissions_co2,
+      :buildings_roof_surface_available_for_pv
     ].each do |name|
       attribute name, Float, proportional: true
     end
