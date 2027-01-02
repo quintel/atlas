@@ -1,18 +1,8 @@
 # frozen_string_literal: true
 
 module Atlas
-  # PathResolver allows you to provide one or two directories, and lookup files within them.
-  #
-  # * fallback_dir  - This directory is used for most operations. It defines which files exist, what
-  #                   are the subdirectories, what is the basename, etc.
-  #
-  # * preferred_dir - For some operations, a file with the same basename may exist in both the
-  #                   fallback and preferred directories (for example, when calling `join`). When
-  #                   this is the case, the path to the file in the preferred directory is used.
-  #
-  # This class is used by Derived datasets when the dataset may define a customised version of a
-  # file provided by the parent dataset, and also may not. The class may be used to find the correct
-  # file to use.
+  # PathResolver looks up files in order of preference. A derived dataset searches its own
+  # directory first, then each parent in turn, ending with the full dataset.
   #
   # For some simple operations, a resolver may be used in place of a Pathname. However, as it only
   # provides a small subset of Pathname features, it cannot act as a substitute when you would rely
@@ -25,11 +15,12 @@ module Atlas
 
     # Public: Creates a PathResolver for the given directory or directories.
     #
-    # When only a single path is provided, a PathResolver is returned. When two paths are given, the
-    # first is considered a "fallback" path, with paths to the second "preferred" directory given
-    # preference. In these cases, a PathResolver::WithFallback is returned instead.
-    def self.create(preferred_dir, fallback_dir = nil)
-      fallback_dir.nil? ? new(preferred_dir) : WithFallback.new(preferred_dir, fallback_dir)
+    # Use a simple resolver for a single directory, and WithFallback for a chain.
+    def self.create(preferred_dir, *fallback_dirs)
+      fallback_dirs.compact!
+      return new(preferred_dir) if fallback_dirs.empty?
+
+      WithFallback.new(preferred_dir, *fallback_dirs)
     end
 
     delegate(
@@ -75,29 +66,32 @@ module Atlas
       to_s <=> other.to_s
     end
 
-    # Compatible with PathResolver, allows providing two directories instead of one, with the second
-    # "preferred" given preference over paths from the "fallback".
+    # Keep the whole chain for directories so that each file can have a different nearest ancestor.
     class WithFallback
       include Comparable
 
-      attr_reader :preferred
-      attr_reader :fallback
+      def initialize(preferred, fallback, *ancestors)
+        @paths = [preferred, fallback, *ancestors].map { |path| Pathname.new(path) }
+      end
 
-      def initialize(preferred, fallback)
-        @preferred = Pathname.new(preferred)
-        @fallback = Pathname.new(fallback)
+      def preferred
+        @paths.first
+      end
+
+      def fallback
+        @paths.last
       end
 
       def inspect
-        %(#<#{self.class.name} preferred="#{@preferred}" fallback="#{@fallback}">)
+        "#<#{self.class.name} paths=#{@paths.inspect}>"
       end
 
       def to_s
-        @preferred.exist? ? @preferred.to_s : @fallback.to_s
+        (@paths.find(&:exist?) || fallback).to_s
       end
 
       def ==(other)
-        other.is_a?(self.class) && @fallback == other.fallback && @preferred == other.preferred
+        other.is_a?(self.class) && @paths == other.paths
       end
 
       def <=>(other)
@@ -106,30 +100,26 @@ module Atlas
 
       # Public: Create a Pathname to the file at `basename`.
       #
-      # If the file exists in the preferred directory, this path is returned, otherwise the path to
-      # the file in the fallback is returned.
+      # Return the nearest match, or the path in the last directory if no file exists.
       #
       # Returns a Pathname.
       def resolve(basename)
-        if (preferred_path = @preferred.join(basename)).exist?
-          preferred_path
-        else
-          @fallback.join(basename)
+        @paths.each do |dir|
+          path = dir.join(basename)
+          return path if path.exist?
         end
+
+        fallback.join(basename)
       end
 
       # Public: Returns an array of children in the directories.
       #
-      # Basenames found in either directory will be included. When a name is a file, the value will be
-      # a Pathname, preferentially matching a file in the preferred dir, falling back to the fallback
-      # dir when needed. When the basename is a directory, another FallbackPaths will be the value.
-      #
-      # Returns an array of Pathnames and FallbackPaths.
+      # Merge subdirectories with the same name and keep the nearest copy of each file.
       def children
         dirs = {}
         files = {}
 
-        [@preferred, @fallback].each do |dir|
+        @paths.each do |dir|
           next unless dir.exist?
 
           dir.children.each do |child|
@@ -147,80 +137,61 @@ module Atlas
 
       # Public: Combines the current path with a new basename.
       #
-      # There are three possibilities depending on the given basename:
-      #
-      # 1. When the basename matches an entry in the fallback or preferred directory, and the match
-      #    is a sub-directory, a new FallbackPaths is returned combining the two paths.
-      #
-      # 2. If a matching file exists in the preferred directory, a Pathname is returned to the file.
-      #
-      # 3. Otherwise, a Pathname to the file in the fallback directory is returned.
-      #
-      # Returns a FallbackPaths or Pathname.
+      # A file resolves to one path. A directory keeps all matching directories in order.
       def join(basename)
-        fallback_path = @fallback.join(basename)
-        preferred_path = @preferred.join(basename)
+        path = resolve(basename)
+        return PathResolver.new(path) unless path.directory?
 
-        if fallback_path.directory? && preferred_path.directory?
-          return self.class.new(preferred_path, fallback_path)
-        end
-
-        PathResolver.create(preferred_path.exist? ? preferred_path : fallback_path)
+        PathResolver.create(*@paths.map { |dir| dir.join(basename) }.select(&:directory?))
       end
 
       # Public: See `Pathname#glob`.
       #
-      # Where both directories have a child with an identical path relative to the directory, only
-      # the entry belonging to the preferred directory is included.
+      # For each relative path, keep only the nearest match.
       #
       # Returns an array of Pathnames.
       def glob(pattern)
         paths = {}
 
-        @fallback.glob(pattern).each do |entry|
-          paths[entry.relative_path_from(@fallback).to_s] = entry
-        end
-
-        @preferred.glob(pattern).each do |entry|
-          paths[entry.relative_path_from(@preferred).to_s] = entry
+        @paths.reverse_each do |dir|
+          dir.glob(pattern).each do |entry|
+            paths[entry.relative_path_from(dir).to_s] = entry
+          end
         end
 
         paths.values
       end
 
       def basename
-        @fallback.basename
+        fallback.basename
       end
 
       def extname
-        @fallback.extname
+        fallback.extname
       end
 
       # Public: Does the entry exist on disk?
       def exist?
-        either?(:exist?)
+        @paths.any?(&:exist?)
       end
 
       # Public: Returns if one of the paths exist and is a directory.
       def directory?
-        either?(:directory?)
+        @paths.any?(&:directory?)
       end
 
       # Public: Returns if one of the paths exist and is a file.
       def file?
-        either?(:file?)
+        @paths.any?(&:file?)
       end
 
       def to_path
         raise NotImplementedError, "to_path is not supported on #{self.class.name}"
       end
 
-      private
+      protected
 
-      def either?(predicate)
-        @fallback.exist? && @fallback.public_send(predicate) ||
-          @preferred.exist? && @preferred.public_send(predicate)
-      end
+      attr_reader :paths
     end
   end
 end
