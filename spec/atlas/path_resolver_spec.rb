@@ -111,6 +111,41 @@ RSpec.describe Atlas::PathResolver do
     end
   end
 
+  context 'when created with three directories' do
+    let(:local) { root.join('local') }
+    let(:parent) { root.join('preferred') }
+    let(:base) { root.join('fallback') }
+    let(:resolver) { described_class.create(local, parent, base) }
+
+    before do
+      local.mkdir
+      local.join('inner-both').mkdir
+      local.join('inner-both/both.txt').write('')
+    end
+
+    it 'resolves the nearest match and uses the base for missing files' do
+      expect(resolver.resolve('both.txt')).to eq(parent.join('both.txt'))
+      expect(resolver.resolve('inner-both/both.txt')).to eq(local.join('inner-both/both.txt'))
+      expect(resolver.resolve('missing.txt')).to eq(base.join('missing.txt'))
+    end
+
+    it 'retains the directory chain when joining or enumerating children' do
+      inner = resolver.join('inner-both')
+      expect(resolver.children).to include(inner)
+      expect(inner.join('preferred.txt')).to eq(parent.join('inner-both/preferred.txt'))
+      expect(inner.join('fallback.txt')).to eq(base.join('inner-both/fallback.txt'))
+      expect(inner.join('both.txt')).to eq(local.join('inner-both/both.txt'))
+    end
+
+    it 'lists each relative path once, using the closest copy' do
+      expect(resolver.glob('inner-both/*.txt')).to contain_exactly(
+        local.join('inner-both/both.txt'),
+        parent.join('inner-both/preferred.txt'),
+        base.join('inner-both/fallback.txt')
+      )
+    end
+  end
+
   context 'when created with a fallback directory path' do
     let(:resolver) do
       described_class.create(root.join('preferred'), root.join('fallback'))

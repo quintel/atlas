@@ -19,6 +19,24 @@ describe Atlas::Dataset::Derived do
     end
   end
 
+  describe 'resolving files through multiple ancestors' do
+    let(:dataset) { described_class.find(:winschoten) }
+
+    it 'reads emissions from the immediate parent before the full dataset' do
+      dataset.parent.dataset_dir.join('emissions.csv').write(<<~CSV)
+        etm_sector,etm_subsector,use,ghg,year,unit,value
+        Energy,Electricity and heat production,energetic,other_ghg,2023,kg CO2eq,10.0
+      CSV
+
+      expect(dataset.emissions.to_hash[:energy_electricity_and_heat_production_energetic_other_ghg])
+        .to eq(10.0)
+    end
+
+    it 'falls back to the full dataset when neither derived dataset has the file' do
+      expect(dataset.primary_production.path).to eq(dataset.parent.parent.primary_production.path)
+    end
+  end
+
   describe ' energy balance' do
     let(:grandchild_dataset) { described_class.find(:winschoten) }
     let(:dataset) { described_class.find(:groningen) }

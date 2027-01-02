@@ -40,6 +40,10 @@ module Atlas
         Dataset.find(base_dataset)
       end
 
+      def resolve_paths
+        ([dataset_dir] + Array(parent&.resolve_paths)).uniq
+      end
+
       private
 
       def validate_presence_of_base_dataset
@@ -73,10 +77,6 @@ module Atlas
       def has_full_parent?
         return false unless Dataset.exists?(base_dataset)
         Dataset::Full.exists?(base_dataset) || parent&.has_full_parent?
-      end
-
-      def resolve_paths
-        ([dataset_dir] + Array(parent&.resolve_paths)).uniq
       end
     end
   end
